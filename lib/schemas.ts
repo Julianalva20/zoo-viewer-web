@@ -6,9 +6,9 @@ Date: December 8, 2026
 
 This file contains the validation schema for animal records.
 It receives animal information from forms and API requests.
-It uses Zod to check that all required fields contain valid data.
+It uses Zod to validate fields based on the Supabase database.
 Invalid information is rejected before reaching the database.
-It also exports a TypeScript type for valid animal information.
+It exports a TypeScript type for valid animal information.
 */
 
 import { z } from "zod";
@@ -20,9 +20,7 @@ export const animalSchema = z.object({
         .trim()
         .min(1, "Animal name is required."),
 
-    category: z.string()
-        .trim()
-        .min(1, "Category is required."),
+    category: z.enum(["Mammals", "Birds", "Reptiles"]),
 
     habitat: z.string()
         .trim()
@@ -31,6 +29,11 @@ export const animalSchema = z.object({
     diet: z.string()
         .trim()
         .min(1, "Diet is required."),
+
+    conservation_status: z.string()
+        .trim()
+        .min(1)
+        .default("Not listed"),
 
     image: z.string()
         .trim()
