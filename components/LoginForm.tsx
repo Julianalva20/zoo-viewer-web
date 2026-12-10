@@ -6,7 +6,8 @@
  * Inputs: an email and a password typed by the visitor.
  * Processing: Zod checks both fields, then Supabase Auth checks the account.
  * One form has two buttons, and each button calls a different function.
- * Output: a logged-in session, or an error message on the page.
+ * Output: a logged-in session, or a message on the page.
+ * Updated December 9, 2026: signing up no longer logs the person in.
  */
 
 "use client";
@@ -22,15 +23,18 @@ import { LoginInput, loginSchema } from "@/schemas/login";
 const LoginForm = () => {
   const { session, isAdmin, loading } = useContext(AuthContext);
   const [message, setMessage] = useState("");
+  const [success, setSuccess] = useState("");
   const {
     register,
     handleSubmit,
+    resetField,
     formState: { errors, isSubmitting },
   } = useForm<LoginInput>({ resolver: zodResolver(loginSchema) });
 
   // Log in to an account that exists
   const onLogIn: SubmitHandler<LoginInput> = async (data) => {
     setMessage("");
+    setSuccess("");
     const { error } = await supabase.auth.signInWithPassword(data);
 
     if (error) {
@@ -38,24 +42,33 @@ const LoginForm = () => {
     }
   };
 
-  // Make a new account
+  // Make a new account, then ask the person to log in with it
   const onSignUp: SubmitHandler<LoginInput> = async (formData) => {
     setMessage("");
+    setSuccess("");
     const { data, error } = await supabase.auth.signUp(formData);
 
     if (error) {
       setMessage(error.message);
-    } else if (!data.session) {
-      setMessage("Check your email to confirm your account.");
+      return;
     }
+
+    // Supabase logs new accounts in right away, so log out again
+    if (data.session) {
+      await supabase.auth.signOut();
+    }
+
+    resetField("password");
+    setSuccess("Account created. Enter your password again and press Log in.");
   };
 
-  if (loading) {
+  // While signing up, keep showing the form instead of the brief login
+  if (loading && !isSubmitting) {
     return <p>Loading...</p>;
   }
 
   // Already logged in: show where to go next
-  if (session) {
+  if (session && !isSubmitting) {
     return (
       <div className="space-y-4">
         <p>You are logged in as {session.user.email}</p>
@@ -87,6 +100,7 @@ const LoginForm = () => {
       </div>
 
       {message && <p role="alert" className="text-red-700">{message}</p>}
+      {success && <p role="status" className="text-green-800">{success}</p>}
 
       {/* Two buttons, one form */}
       <div className="flex gap-4">
